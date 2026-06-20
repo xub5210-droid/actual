@@ -217,6 +217,7 @@ const DatePicker = forwardRef<DatePickerForwardedRef, DatePickerProps>(
       <View
         className={css([pickerStyles, { flex: 1 }])}
         innerRef={mountPoint}
+        onMouseDown={e => e.preventDefault()}
       />
     );
   },
