@@ -54,6 +54,14 @@ type CalendarCardProps = {
   firstDayOfWeekIdx?: SyncedPrefs['firstDayOfWeekIdx'];
 };
 
+const MONTH_NAME_FORMATS = ['MMMM yyyy', 'MMM yyyy', 'MMM yy', 'MMM', ''];
+const MONTH_NAME_UPGRADE_BUFFER = 8;
+
+function monthNameFormatRank(format: string): number {
+  const rank = MONTH_NAME_FORMATS.indexOf(format);
+  return rank === -1 ? MONTH_NAME_FORMATS.length : rank;
+}
+
 export function CalendarCard({
   widgetId,
   isEditing,
@@ -150,7 +158,7 @@ export function CalendarCard({
     if (monthNameFormats.length) {
       setSelectedMonthNameFormat(
         monthNameFormats.reduce(
-          (a, b) => ((a?.length ?? 0) <= (b?.length ?? 0) ? a : b),
+          (a, b) => (monthNameFormatRank(a) >= monthNameFormatRank(b) ? a : b),
           'MMMM yyyy',
         ),
       );
@@ -402,7 +410,25 @@ function CalendarCardInner({
             containerWidth > suitableFormat.width
           ) {
             setMonthNameFormats(prev => {
-              if (prev[index] === suitableFormat.format) return prev;
+              const previousFormat = prev[index] ?? 'MMMM yyyy';
+              if (previousFormat === suitableFormat.format) return prev;
+
+              const isUpgrading =
+                monthNameFormatRank(suitableFormat.format) <
+                monthNameFormatRank(previousFormat);
+              if (isUpgrading) {
+                const previousMeasurement = measurements.find(
+                  m => m.format === previousFormat,
+                );
+                if (
+                  previousMeasurement &&
+                  containerWidth <=
+                    previousMeasurement.width + MONTH_NAME_UPGRADE_BUFFER
+                ) {
+                  return prev;
+                }
+              }
+
               const newArray = [...prev];
               newArray[index] = suitableFormat.format;
               return newArray;
@@ -442,13 +468,10 @@ function CalendarCardInner({
 
   const navigate = useNavigate();
 
-  const monthFormats = [
-    { format: 'MMMM yyyy', text: formatDate(calendar.start, 'MMMM yyyy') },
-    { format: 'MMM yyyy', text: formatDate(calendar.start, 'MMM yyyy') },
-    { format: 'MMM yy', text: formatDate(calendar.start, 'MMM yy') },
-    { format: 'MMM', text: formatDate(calendar.start, 'MMM') },
-    { format: '', text: '' },
-  ];
+  const monthFormats = MONTH_NAME_FORMATS.map(format => ({
+    format,
+    text: format ? formatDate(calendar.start, format) : '',
+  }));
 
   return (
     <View style={{ flex: 1, overflow: 'visible' }}>
